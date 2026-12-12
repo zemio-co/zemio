@@ -1,5 +1,12 @@
 # @zemio/web
 
+## 1.3.2
+
+### Patch Changes
+
+- [#206](https://github.com/zemio-co/zemio/pull/206) [`d98e4a9`](https://github.com/zemio-co/zemio/commit/d98e4a93a5c6a8ff1cb9446249336aa3efd4e9aa) Thanks [@chris23lngr](https://github.com/chris23lngr)! - Reopen sign-up. Microsoft sign-in and magic links create a user again for
+  people who do not have one yet.
+
 ## 1.3.1
 
 ### Patch Changes
