@@ -56,25 +56,6 @@ source-map upload — the Dockerfile no longer has one — so linking a repo is 
 longer blocked on that account, though CI-built images remain the arrangement
 in use.)
 
-### Deploying a newly built image
-
-`build-images.yml`'s `deploy-staging`/`deploy-production` jobs are what
-actually ships a build: after a canary push (or a `web-vX.Y.Z`/`api-vX.Y.Z` tag
-push for production) builds and pushes the image, these jobs call
-`railway redeploy --service <id> --yes` for the affected service(s), which
-pulls the tag's current image and restarts the service. Without this step a pushed
-image just sits in GHCR until someone manually redeploys it in the dashboard.
-
-This needs a Railway **project token** per environment (project tokens are
-scoped to exactly one environment) stored as GitHub secrets:
-
-| Secret | Scope |
-| --- | --- |
-| `RAILWAY_TOKEN_STAGING` | Staging environment project token |
-| `RAILWAY_TOKEN_PRODUCTION` | Production environment project token |
-
-Service IDs are hardcoded in the workflow rather than looked up by name.
-
 ## Runtime configuration
 
 Set these on whichever platform hosts the environment. They are injected at
@@ -82,8 +63,8 @@ container start, never baked into the image, which is what lets one image serve
 every environment:
 
 > The sections above describe Railway. Staging has since moved to Hetzner +
-> Coolify; rewriting them (and replacing the `railway redeploy` step) is tracked
-> by the Hetzner migration, not here.
+> Coolify; rewriting them is tracked by the Hetzner migration, not here. CI no
+> longer redeploys any service after pushing an image.
 
 - Core: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, the
   `MICROSOFT_*`, `STORAGE_*`, `SCALEWAY_TEM_SECRET_KEY`,
@@ -285,8 +266,7 @@ Three details are easy to get wrong, and all three fail silently:
   tracks `canary` and production tracks `master` (see
   [Railway configuration](#railway-configuration)), so the upload runs on those
   two branch pushes. A `web-v*` tag publishes only `sha-…` and the version, so
-  its image is never served; it triggers the production *deploy*, which pulls
-  the `master` image whose maps went up at merge time.
+  its image is never served.
 - **A map's filename does not match its chunk's.** Turbopack names them
   independently — chunk `02mwhpb-9lwfu.js` is described by
   `3-k-qm3o85x8h.js.map`. Only the trailing `sourceMappingURL` comment relates

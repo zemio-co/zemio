@@ -1,9 +1,9 @@
 name: Build and Push Images
 
 # Builds the web and api Docker images in CI and publishes them to the GitHub
-# Container Registry. Railway deploys these prebuilt images instead of building
-# from the Dockerfile, giving a single reproducible artifact that is promoted
-# across environments.
+# Container Registry. The hosting platform deploys these prebuilt images instead
+# of building from the Dockerfile, giving a single reproducible artifact that is
+# promoted across environments.
 #
 # Pull requests into master/canary build both images without pushing, to catch
 # Docker/build breakage before merge. Pushes to master (production) / canary
@@ -13,20 +13,13 @@ name: Build and Push Images
 #
 # web and api version and tag independently (see .changeset/config.json — no
 # "fixed" group), so a release tag is app-scoped: `web-vX.Y.Z` or
-# `api-vX.Y.Z`. Pushing one only builds/publishes/deploys that app's image,
-# not both.
+# `api-vX.Y.Z`. Pushing one only builds/publishes that app's image, not both.
 #
-# build-web/build-api and deploy-production-web/deploy-production-api are
-# split per app (not a matrix) because a job-level `if` can't read the matrix
-# context — only step-level `if` can — so filtering "does this tag belong to
-# this app" needed literal per-job conditions instead.
+# build-web/build-api are split per app (not a matrix) because a job-level `if`
+# can't read the matrix context — only step-level `if` can — so filtering "does
+# this tag belong to this app" needed literal per-job conditions instead.
 #
-# A canary push also redeploys the staging Railway services, and an app's
-# version tag redeploys that app's production service — see the
-# deploy-staging/deploy-production-* jobs below. Railway can't watch GHCR
-# itself (its auto-deploy needs a linked GitHub repo, which conflicts with
-# building images in CI instead of on Railway), so this is the only thing
-# that actually ships a newly built image.
+# This workflow only publishes images; it does not deploy them.
 
 on:
   pull_request:
@@ -126,8 +119,6 @@ jobs:
       # tracks `master` (see docs/deployment.md, "Railway configuration"). A
       # `web-v*` tag publishes only `sha-…` and the version, so its image is
       # never deployed — maps taken from it would describe a build nobody runs.
-      # A `web-v*` tag still triggers the production *deploy*; it just pulls
-      # the `master` image whose maps went up when that commit was merged.
       #
       # Uploaded against the origin of the environment the image is headed for:
       # AppSignal matches a map by the full URL of the minified file, so one
@@ -182,53 +173,3 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
-
-  # Neither Railway service has a linked GitHub repo (deliberately — see the
-  # "Why CI builds the images" note in docs/deployment.md), so Railway's
-  # auto-deploy-on-new-image can't fire on its own: nothing ever tells it a
-  # new `canary`/`master`/`vX.Y.Z` image landed in GHCR. These jobs are that
-  # missing trigger, using a Railway project token (scoped to exactly one
-  # environment) per environment.
-  deploy-staging:
-    needs: [build-web, build-api]
-    if: github.ref == 'refs/heads/canary'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        service_id:
-          - 7f4af184-7675-483a-85a3-e034746d661e # frontend-staging (zemio-web image)
-          - e533fc67-9c2d-4064-b918-52f16d105e59 # api-staging (zemio-api image)
-    steps:
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-
-      - name: Redeploy staging service
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_STAGING }}
-        run: railway redeploy --service ${{ matrix.service_id }} --yes
-
-  deploy-production-web:
-    needs: build-web
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'web-v')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-
-      - name: Redeploy frontend-prod
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_PRODUCTION }}
-        run: railway redeploy --service a982daf5-2f7d-49fe-880d-9972b9c85c4a --yes
-
-  deploy-production-api:
-    needs: build-api
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'api-v')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Install Railway CLI
-        run: npm install -g @railway/cli
-
-      - name: Redeploy api-prod
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN_PRODUCTION }}
-        run: railway redeploy --service f0d532fa-eb69-4c5c-950f-d3d1fb5b3c1c --yes
